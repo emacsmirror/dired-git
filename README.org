@@ -1,22 +1,16 @@
-#+author: Naoya Yamashita
+#+author: conao3
 
 #+html: <p align="center"><img src="docs/assets/banner.png" alt="dired-git.el: Show git repository information in Dired buffer" width="880"></p>
+
 #+html: <p align="center"><strong>Show git repository information in Dired buffer</strong></p>
+
 #+html: <p align="center"><a href="https://github.com/conao3/dired-git.el/actions/workflows/test.yml"><img src="https://github.com/conao3/dired-git.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/dired-git.el"><img src="https://img.shields.io/static/v1?label=elispore&message=dired-git.el&color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/dired-git.el" alt="License"></a> <a href="dired-git.el"><img src="https://img.shields.io/badge/Emacs-26.1%2B-7F5AB6" alt="Emacs 26.1+"></a> <a href="https://github.com/conao3/dired-git.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/dired-git.el?style=flat" alt="GitHub stars"></a></p>
-#+html: <p align="center"><a href="#features">Features</a> | <a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
+
+#+html: <p align="center"><a href="#quick-start">Quick Start</a> | <a href="#features">Features</a> | <a href="#usage">Usage</a> | <a href="#configuration">Configuration</a> | <a href="#license">License</a></p>
+
 #+html: <h1>dired-git.el</h1>
 
-Git integration for Emacs Dired. Display branch names, ahead/behind counts, and perform batch Git operations directly from your directory listings.
-
-* Features
-
-- Display Git branch information alongside directory entries
-- Show commits ahead/behind remote tracking branch
-- Execute Git commands on multiple marked directories at once
-- Asynchronous status and batch commands with a per-directory results buffer
-- Optional =all-the-icons= branch icons
-
-* Screenshots
+Managing a directory full of Git repositories usually means opening each repo one by one to check its branch, upstream drift, or dirty state. =dired-git.el= annotates every Git worktree root right inside Dired and lets you run asynchronous batch Git commands across marked repositories.
 
 With =dired-git-mode= enabled:
 [[https://raw.githubusercontent.com/conao3/files/master/blob/dired-git.el/dired-git.png]]
@@ -24,112 +18,64 @@ With =dired-git-mode= enabled:
 Combined with =dired-hide-details-mode=:
 [[https://raw.githubusercontent.com/conao3/files/master/blob/dired-git.el/dired-git-summary.png]]
 
-* Requirements
+* Quick Start
 
-- Emacs 26.1 or later
-- Git with porcelain v2 status and =--ahead-behind= support
-- Optional: [[https://github.com/domtronn/all-the-icons.el][all-the-icons]] and its Octicons font for branch icons in graphical Emacs
-
-* Installation
-
-** MELPA
-
-Install =dired-git= from MELPA:
+Requires Emacs 26.1+, Git with porcelain v2 =--ahead-behind= support, and optionally [[https://github.com/domtronn/all-the-icons.el][all-the-icons]] (Octicons font) for branch icons.
 
 #+begin_src emacs-lisp
+;; With leaf
+(leaf dired-git
+  :ensure t
+  :hook (dired-mode-hook . dired-git-mode))
+
+;; Or with use-package
 (use-package dired-git
+  :ensure t
   :hook (dired-mode . dired-git-mode))
 #+end_src
 
-** Manual
+Open any Dired buffer containing Git repositories to see branch, ahead/behind, and status overlays. Press ~=~ to open the Git command menu.
 
-Clone the repository and add it to your load path:
+* Features
 
-#+begin_src emacs-lisp
-(add-to-list 'load-path "/path/to/dired-git.el")
-(require 'dired-git)
-(add-hook 'dired-mode-hook 'dired-git-mode)
-#+end_src
+- Inline branch name (or abbreviated commit ID for detached HEAD) per worktree root, including linked worktrees
+- Ahead/behind commit counts against upstream, =no upstream=, or =no commits=
+- Working tree status (=clean=, =modified=, =untracked=, or both)
+- Asynchronous batch Git operations across marked repositories with a =*Dired Git*= summary buffer
+- Skips ordinary subdirectories, non-repository directories, and remote Dired listings automatically
 
 * Usage
 
-Enable =dired-git-mode= in Dired buffers to display Git information. The mode shows:
-
-- Branch name or abbreviated commit ID for detached HEAD
-- Commit counts ahead of and behind the configured upstream, or =no upstream=
-- Working tree status (=clean=, =modified=, =untracked=, or both modified and untracked)
-- =no commits= if the current branch has no commit yet
-
-Each local Git worktree root listed in Dired gets its own annotation, including
-linked worktrees. Ordinary subdirectories and remote Dired listings are not
-annotated. Press =g= to reread the listing and refresh the Git data, or choose
-=refresh= from the ~=~ menu to update the annotations without rereading Dired.
+Press =g= in Dired to reread the listing and refresh Git annotations, or select =refresh= from the ~=~ menu (=dired-git-dispatch=) to update annotations without rereading Dired.
 
 ** Batch Operations
 
-Mark worktree roots in Dired, or leave them unmarked to act on the entry at
-point. Ordinary files, non-repository directories, and remote directories are
-skipped. When the batch finishes, a =*Dired Git*= buffer shows each worktree's
-output and whether Git succeeded, failed, or was skipped. The annotations
-refresh automatically after the batch.
-
-| Key | Command                | Description                              |
-|-----+------------------------+------------------------------------------|
-| =   | =dired-git-dispatch=   | Select a Git command                     |
+Mark worktree roots in Dired (or leave them unmarked to act on the entry at point) and press ~=~ (=dired-git-dispatch=). When the batch finishes, =*Dired Git*= reports each worktree's output and outcome, then refreshes annotations automatically.
 
 Available commands:
-- =dired-git-status= - Show git status
-- =dired-git-fetch= - Fetch from all remotes
-- =dired-git-pull= - Pull from remote
-- =dired-git-push= - Push to remote
-- =dired-git-stage= - Stage all changes
-- =dired-git-unstage= - Unstage all changes
-- =dired-git-commit= - Commit with message
-- =dired-git-stash= - Stash changes
-- =dired-git-stash-pop= - Pop stashed changes
-- =dired-git-branch= - Switch branch
-- =dired-git-merge= - Merge branch
-- =dired-git-tag= - Create tag
-- =dired-git-reset-hard= - Hard reset
-- =dired-git-run= - Run a Git command with custom arguments
 
-For example, enter ~git log -1 --format="%h %s"~ or ~git add -- "a file.txt"~
-at the =dired-git-run= prompt. Single and double quotes and backslashes can group
-arguments. No shell runs, so operators such as pipes and redirects and
-expansions such as =$HOME= are not interpreted.
+- =dired-git-status=: Show =git status=
+- =dired-git-fetch=, =dired-git-pull=, =dired-git-push=: Sync with remotes
+- =dired-git-stage=, =dired-git-unstage=, =dired-git-commit=: Stage, unstage, and commit changes
+- =dired-git-stash=, =dired-git-stash-pop=: Stash and pop changes
+- =dired-git-branch=, =dired-git-merge=, =dired-git-tag=: Switch branches, merge, or tag
+- =dired-git-reset-hard=: Hard reset
+- =dired-git-run=: Run a custom Git command (e.g., ~git log -1 --format="%h %s"~ or ~git add -- "a file.txt"~). Single/double quotes and backslashes group arguments; no shell runs, so pipes, redirects, and =$HOME= are not expanded.
 
 * Configuration
 
-** Exclude Directories
-
-Disable Git information display for specific directories:
-
 #+begin_src emacs-lisp
+;; Directories where dired-git-mode stays inactive
 (setq dired-git-disable-dirs '("~/"))
+
+;; Maximum parallel Git processes (default: 4)
+(setq dired-git-parallel 4)
 #+end_src
 
-** Parallel Processing
+* Development
 
-Control the number of parallel Git processes:
-
-#+begin_src emacs-lisp
-(setq dired-git-parallel 4)  ; default
-#+end_src
-
-* Contributing
-
-Contributions are welcome. Please open an issue or submit a pull request on GitHub.
-
-** Development Setup
-
-Run =make check= to byte-compile with warnings treated as errors, check
-docstrings, and run the ERT tests against temporary local Git repositories.
-This does not require a network connection or external Emacs packages. For the
-additional package metadata check used in CI, install
-[[https://github.com/cask/cask][Cask]] and run =make package-lint=.
+Run =make check= to byte-compile with warnings as errors, run Checkdoc, and execute ERT tests against temporary local Git repositories (works offline without external packages). For CI package metadata checks, install [[https://github.com/cask/cask][Cask]] and run =make package-lint=.
 
 * License
 
-GPL-3.0. See [[https://github.com/conao3/dired-git.el/blob/master/LICENSE][LICENSE]] for details.
-
-Copyright (C) Naoya Yamashita
+GPL-3.0. See [[LICENSE][LICENSE]] for details. Copyright (C) conao3.
